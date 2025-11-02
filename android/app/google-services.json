@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "202220678382",
+    "project_id": "cave-wendkouni",
+    "storage_bucket": "cave-wendkouni.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:202220678382:android:7329d58705136851dad7ff",
+        "android_client_info": {
+          "package_name": "com.example.cave_wendkouni"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAch0j9eqGM6Q6XO9xUgcrrAeAh5oiFo6I"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

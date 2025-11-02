@@ -1,10 +1,11 @@
 // stock_page.dart
+
 import 'package:Cave_wendkouni/edit_product_dialog.dart';
 import 'package:flutter/material.dart';
 import 'database/database_helper.dart';
 import 'mouvement_stock_dialog.dart';
-// ✅✅✅ 1. Import de la nouvelle page d'historique
 import 'historique_mouvements_page.dart';
+import 'package:intl/intl.dart'; // Import pour le formatage des devises
 
 class StockManagementPage extends StatefulWidget {
   const StockManagementPage({Key? key}) : super(key: key);
@@ -27,6 +28,10 @@ class _StockManagementPageState extends State<StockManagementPage> {
     'Soft',
     'Autres',
   ];
+
+  // Formatteur de devise
+  final currencyFormatter =
+      NumberFormat.currency(locale: 'fr_FR', symbol: 'FCFA', decimalDigits: 0);
 
   @override
   void initState() {
@@ -80,8 +85,6 @@ class _StockManagementPageState extends State<StockManagementPage> {
     }
   }
 
-  // Correction: La logique de ce dialogue a été simplifiée.
-  // Elle ouvre le dialogue, et si celui-ci renvoie 'true' (succès), elle rafraîchit la liste.
   Future<void> _openMouvementDialog(Map<String, dynamic> produit) async {
     final bool? aReussi = await showDialog<bool>(
       context: context,
@@ -103,6 +106,7 @@ class _StockManagementPageState extends State<StockManagementPage> {
 
   @override
   Widget build(BuildContext context) {
+    // ... Le reste du build reste identique ...
     return Scaffold(
       backgroundColor: const Color(0xFFF8F5FF),
       appBar: AppBar(
@@ -155,8 +159,7 @@ class _StockManagementPageState extends State<StockManagementPage> {
                 .toLowerCase()
                 .contains(_searchQuery.toLowerCase());
             final matchCat = _selectedCategory == null ||
-                _selectedCategory ==
-                    _categories[0] || // Gère le "Toutes les catégories"
+                _selectedCategory == _categories[0] ||
                 p['categorie'] == _selectedCategory;
             return matchNom && matchCat;
           }).toList();
@@ -168,6 +171,7 @@ class _StockManagementPageState extends State<StockManagementPage> {
   }
 
   Widget _buildBody(List<Map<String, dynamic>> produitsFiltres) {
+    // ... Cette fonction reste identique ...
     return LayoutBuilder(
       builder: (context, constraints) {
         final bool isMobile = constraints.maxWidth < 600;
@@ -202,6 +206,7 @@ class _StockManagementPageState extends State<StockManagementPage> {
   }
 
   Widget _buildSearchAndFilter(bool isMobile) {
+    // ... Cette fonction reste identique ...
     return isMobile
         ? Column(
             children: [
@@ -220,6 +225,7 @@ class _StockManagementPageState extends State<StockManagementPage> {
   }
 
   Widget _searchField() {
+    // ... Cette fonction reste identique ...
     return TextField(
       onChanged: (value) => setState(() => _searchQuery = value),
       decoration: InputDecoration(
@@ -235,6 +241,7 @@ class _StockManagementPageState extends State<StockManagementPage> {
   }
 
   Widget _categoryDropdown() {
+    // ... Cette fonction reste identique ...
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12.0),
       decoration: BoxDecoration(
@@ -264,6 +271,7 @@ class _StockManagementPageState extends State<StockManagementPage> {
   }
 
   Widget _buildTable(List<Map<String, dynamic>> produits) {
+    // ... Cette fonction reste identique ...
     if (produits.isEmpty) {
       return const Center(
         child: Padding(
@@ -314,20 +322,54 @@ class _StockManagementPageState extends State<StockManagementPage> {
     );
   }
 
-  // ✅✅✅ 2. L'icône et la logique sont ajoutées ici
+  // ✅✅✅ C'EST ICI QUE LA MAGIE OPÈRE ✅✅✅
   DataRow _buildDataRow(Map<String, dynamic> p) {
+    final int quantite = p['quantite'] as int? ?? 0;
+    final int seuilAlerte = p['seuil_alerte'] as int? ?? 5;
+
+    // Définir le style pour la quantité en fonction de l'état du stock
+    TextStyle stockStyle;
+    if (quantite <= 0) {
+      stockStyle = const TextStyle(
+        color: Colors.red, // Rouge si épuisé
+        fontWeight: FontWeight.bold,
+      );
+    } else if (quantite <= seuilAlerte) {
+      stockStyle = const TextStyle(
+        color: Colors.orange, // Orange si en alerte
+        fontWeight: FontWeight.bold,
+      );
+    } else {
+      stockStyle = const TextStyle(color: Colors.black87); // Normal sinon
+    }
+
     return DataRow(
       cells: [
         DataCell(Text(p['nom'] ?? '')),
-        DataCell(Text(p['categorie'] ?? '')),
-        DataCell(Text(p['quantite'].toString())),
-        DataCell(Text((p['prix_achat'] as num?)?.toStringAsFixed(2) ?? '0.00')),
-        DataCell(Text((p['prix_vente'] as num?)?.toStringAsFixed(2) ?? '0.00')),
+        DataCell(Chip(
+          label: Text(p['categorie'] ?? 'N/A'),
+          backgroundColor: Colors.blue.shade50,
+          labelStyle: TextStyle(color: Colors.blue.shade800),
+        )),
+        DataCell(
+          // On applique le style défini ci-dessus
+          Text('${p['quantite']} ${p['unite'] ?? ''}', style: stockStyle),
+        ),
+        DataCell(
+          // Utilisation du currencyFormatter pour un affichage propre
+          Text(currencyFormatter.format(p['prix_achat'] ?? 0)),
+        ),
+        DataCell(
+          Text(
+            currencyFormatter.format(p['prix_vente'] ?? 0),
+            style: const TextStyle(
+                fontWeight: FontWeight.bold, color: Color(0xFF00897B)),
+          ),
+        ),
         DataCell(
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // BOUTON HISTORIQUE
               IconButton(
                 icon: const Icon(Icons.history, color: Colors.purple),
                 onPressed: () {
@@ -340,13 +382,11 @@ class _StockManagementPageState extends State<StockManagementPage> {
                 },
                 tooltip: 'Voir l\'historique',
               ),
-              // BOUTON MOUVEMENT
               IconButton(
                 icon: const Icon(Icons.compare_arrows, color: Colors.orange),
                 onPressed: () => _openMouvementDialog(p),
                 tooltip: 'Nouveau mouvement',
               ),
-              // BOUTON MODIFIER
               IconButton(
                 icon: const Icon(Icons.edit, color: Colors.blue),
                 onPressed: () async {
@@ -360,7 +400,6 @@ class _StockManagementPageState extends State<StockManagementPage> {
                 },
                 tooltip: 'Modifier',
               ),
-              // BOUTON SUPPRIMER
               IconButton(
                 icon: const Icon(Icons.delete, color: Colors.red),
                 onPressed: () => _deleteProduit(p['id']),

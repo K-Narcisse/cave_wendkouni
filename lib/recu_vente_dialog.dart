@@ -14,7 +14,6 @@ class RecuVenteDialog extends StatelessWidget {
   final List<PanierItem> panier;
   final double total;
   final String modePaiement;
-  // ✅ 1. NOUVEAU PARAMÈTRE : Montant reçu par le client (optionnel)
   final double? montantRecu;
 
   const RecuVenteDialog({
@@ -24,16 +23,15 @@ class RecuVenteDialog extends StatelessWidget {
     required this.panier,
     required this.total,
     required this.modePaiement,
-    this.montantRecu, // Ajout au constructeur
+    this.montantRecu,
   }) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
-    final currencyFormatter =
-        NumberFormat.currency(locale: 'fr_FR', symbol: 'FCFA', decimalDigits: 0);
+    final currencyFormatter = NumberFormat.currency(
+        locale: 'fr_FR', symbol: 'FCFA', decimalDigits: 0);
     final dateFormatter = DateFormat('dd/MM/yyyy HH:mm:ss');
-    
-    // Calcul de la monnaie (uniquement si le montant reçu est fourni et supérieur au total)
+
     final double monnaieRendue = (montantRecu != null && montantRecu! > total)
         ? montantRecu! - total
         : 0.0;
@@ -98,13 +96,14 @@ class RecuVenteDialog extends StatelessWidget {
                   ),
                 )),
             const Divider(height: 32, thickness: 1),
-            
-            _buildInfoRow("Total à payer:", currencyFormatter.format(total), isTotal: true),
+            _buildInfoRow("Total à payer:", currencyFormatter.format(total),
+                isTotal: true),
             const SizedBox(height: 16),
-            
-            // ✅ 2. AFFICHAGE : On montre le montant reçu et la monnaie si c'est un paiement en espèces
-            if (modePaiement == 'Espèces' && montantRecu != null && montantRecu! > 0) ...[
-              _buildInfoRow("Montant reçu:", currencyFormatter.format(montantRecu!)),
+            if (modePaiement == 'Espèces' &&
+                montantRecu != null &&
+                montantRecu! > 0) ...[
+              _buildInfoRow(
+                  "Montant reçu:", currencyFormatter.format(montantRecu!)),
               const SizedBox(height: 4),
               _buildInfoRow(
                 "Monnaie rendue:",
@@ -112,7 +111,6 @@ class RecuVenteDialog extends StatelessWidget {
               ),
               const SizedBox(height: 16),
             ],
-
             _buildInfoRow("Mode de paiement:", modePaiement),
             const SizedBox(height: 4),
             _buildInfoRow(
@@ -175,32 +173,51 @@ class RecuVenteDialog extends StatelessWidget {
     );
   }
 
-  Widget _buildInfoRow(String label, String value, {Color? valueColor, bool isTotal = false}) {
+  // ✅✅✅ FONCTION CORRIGÉE POUR L'OVERFLOW ✅✅✅
+  Widget _buildInfoRow(String label, String value,
+      {Color? valueColor, bool isTotal = false}) {
     final style = TextStyle(
       fontWeight: isTotal ? FontWeight.bold : FontWeight.w500,
       fontSize: isTotal ? 18 : 15,
       color: isTotal ? const Color(0xFF00897B) : valueColor,
     );
     final labelStyle = TextStyle(
-      fontSize: 15, 
-      color: isTotal ? Colors.black87 : Colors.black54, 
-      fontWeight: isTotal ? FontWeight.bold : FontWeight.normal
-    );
+        fontSize: 15,
+        color: isTotal ? Colors.black87 : Colors.black54,
+        fontWeight: isTotal ? FontWeight.bold : FontWeight.normal);
+
+    // EXPLICATION DE LA CORRECTION :
+    // On utilise un Row pour aligner le label et la valeur.
+    // La valeur (le grand nombre) est enveloppée dans un widget Expanded.
+    //
+    // Le widget Expanded dit au Text "prends toute la place restante sur la ligne,
+    // et si tu es trop long pour cette place, passe automatiquement à la ligne
+    // au lieu de déborder et de créer une erreur d'overflow".
+    //
+    // `textAlign: TextAlign.right` garantit que même si le nombre prend plusieurs
+    // lignes, il restera bien aligné sur le bord droit du dialogue.
 
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment
+          .start, // Aligne les textes en haut en cas de multiligne
       children: [
         Text(label, style: labelStyle),
-        Text(value, style: style),
+        const SizedBox(width: 16), // Espace de sécurité
+        Expanded(
+          child: Text(
+            value,
+            style: style,
+            textAlign: TextAlign.right,
+          ),
+        ),
       ],
     );
   }
-  
-  // ✅ 3. FONCTION D'IMPRESSION MISE À JOUR
+
   Future<void> _imprimerRecu(BuildContext context, double monnaieRendue) async {
     final doc = pw.Document();
-    final currencyFormatter =
-        NumberFormat.currency(locale: 'fr_FR', symbol: 'FCFA', decimalDigits: 0);
+    final currencyFormatter = NumberFormat.currency(
+        locale: 'fr_FR', symbol: 'FCFA', decimalDigits: 0);
     final dateFormatter = DateFormat('dd/MM/yyyy HH:mm:ss');
 
     doc.addPage(
@@ -216,7 +233,8 @@ class RecuVenteDialog extends StatelessWidget {
                       style: pw.TextStyle(
                           fontWeight: pw.FontWeight.bold, fontSize: 16)),
                   pw.Text("Gestion de cave professionnelle",
-                      style: const pw.TextStyle(color: PdfColors.grey, fontSize: 10)),
+                      style: const pw.TextStyle(
+                          color: PdfColors.grey, fontSize: 10)),
                 ]),
               ),
               pw.SizedBox(height: 20),
@@ -248,8 +266,8 @@ class RecuVenteDialog extends StatelessWidget {
                   return pw.TableRow(children: [
                     pw.Padding(
                       padding: const pw.EdgeInsets.only(bottom: 6),
-                      child: pw.Text(
-                          "${item.produit['nom']} × ${item.quantite}"),
+                      child:
+                          pw.Text("${item.produit['nom']} × ${item.quantite}"),
                     ),
                     pw.Text(
                       currencyFormatter.format(
@@ -260,7 +278,7 @@ class RecuVenteDialog extends StatelessWidget {
                 }).toList(),
               ),
               pw.Divider(height: 24, thickness: 1),
-              
+
               // --- SECTION TOTAL ET PAIEMENT POUR PDF ---
               pw.Row(
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
@@ -278,13 +296,16 @@ class RecuVenteDialog extends StatelessWidget {
                 ],
               ),
               pw.SizedBox(height: 12),
-              
-              if (modePaiement == 'Espèces' && montantRecu != null && montantRecu! > 0) ...[
+
+              if (modePaiement == 'Espèces' &&
+                  montantRecu != null &&
+                  montantRecu! > 0) ...[
                 pw.Row(
                   mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                   children: [
                     pw.Text("Montant reçu:"),
-                    pw.Text(currencyFormatter.format(montantRecu!), style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+                    pw.Text(currencyFormatter.format(montantRecu!),
+                        style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
                   ],
                 ),
                 pw.SizedBox(height: 4),
@@ -292,12 +313,13 @@ class RecuVenteDialog extends StatelessWidget {
                   mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                   children: [
                     pw.Text("Monnaie rendue:"),
-                    pw.Text(currencyFormatter.format(monnaieRendue), style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+                    pw.Text(currencyFormatter.format(monnaieRendue),
+                        style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
                   ],
                 ),
-                 pw.SizedBox(height: 12),
+                pw.SizedBox(height: 12),
               ],
-              
+
               pw.Row(
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                 children: [

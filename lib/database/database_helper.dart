@@ -2,8 +2,6 @@
 
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart' as sql;
-import 'package:crypto/crypto.dart';
-import 'dart:convert';
 
 import '../point_de_vente_page.dart';
 
@@ -24,40 +22,14 @@ class DatabaseHelper {
     final path = join(dbPath, filePath);
     return await sql.openDatabase(
       path,
-      version: 8, // VERSION FINALE POUR LA GESTION DES UTILISATEURS
+      version: 7, // La version 8 (table users) est retirée.
       onCreate: _createDB,
       onUpgrade: _onUpgrade,
     );
   }
 
-  // --- SÉCURITÉ : GESTION DES MOTS DE PASSE ---
-  String _hashPassword(String password) {
-    final bytes = utf8.encode(password);
-    final digest = sha256.convert(bytes);
-    return digest.toString();
-  }
-
-  bool verifyPassword(String password, String hashedPassword) {
-    return _hashPassword(password) == hashedPassword;
-  }
-
-  // --- GESTION DES UTILISATEURS ---
-  Future<int> createUser(String email, String password) async {
-    final db = await instance.database;
-    return db.insert('users', {
-      'email': email.toLowerCase(),
-      'password_hash': _hashPassword(password),
-    });
-  }
-
-  Future<Map<String, dynamic>?> getUserByEmail(String email) async {
-    final db = await instance.database;
-    final res = await db
-        .query('users', where: 'email = ?', whereArgs: [email.toLowerCase()]);
-    return res.isNotEmpty ? res.first : null;
-  }
-
   Future _createDB(sql.Database db, int version) async {
+    // La table `users` n'est plus créée ici.
     await db.execute('''
       CREATE TABLE produits (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -123,17 +95,10 @@ class DatabaseHelper {
       )
     ''');
     await db.insert('clients', {'nom': 'Client anonyme', 'telephone': ''});
-
-    await db.execute('''
-      CREATE TABLE users (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        email TEXT NOT NULL UNIQUE,
-        password_hash TEXT NOT NULL
-      )
-    ''');
   }
 
   Future _onUpgrade(sql.Database db, int oldVersion, int newVersion) async {
+    // La migration pour la version 8 est retirée.
     if (oldVersion < 2) {
       await db.execute('''
         CREATE TABLE IF NOT EXISTS mouvements (
@@ -219,25 +184,9 @@ class DatabaseHelper {
         await db.insert('clients', {'nom': 'Client anonyme', 'telephone': ''});
       }
     }
-    if (oldVersion < 8) {
-      await db.execute('''
-        CREATE TABLE IF NOT EXISTS users (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          email TEXT NOT NULL UNIQUE,
-          password_hash TEXT NOT NULL
-        )
-      ''');
-      final adminExists = await db
-          .query('users', where: 'email = ?', whereArgs: ['admin@test.com']);
-      if (adminExists.isEmpty) {
-        await db.insert('users', {
-          'email': 'admin@test.com',
-          'password_hash': _hashPassword('password'),
-        });
-      }
-    }
   }
 
+  // --- FONCTIONS POUR LES PRODUITS ---
   Future<int> insertProduit(Map<String, dynamic> produit) async {
     final db = await instance.database;
     return await db.insert('produits', produit);
@@ -268,6 +217,7 @@ class DatabaseHelper {
     return await db.delete('produits', where: 'id = ?', whereArgs: [id]);
   }
 
+  // --- FONCTIONS POUR LES MOUVEMENTS DE STOCK ---
   Future<void> enregistrerMouvement({
     required int produitId,
     required String type,
@@ -323,7 +273,6 @@ class DatabaseHelper {
 
   Future<void> deleteMouvementEtAnnulerEffet(int mouvementId) async {
     final db = await instance.database;
-
     await db.transaction((txn) async {
       final mouvements = await txn
           .query('mouvements', where: 'id = ?', whereArgs: [mouvementId]);
@@ -341,6 +290,7 @@ class DatabaseHelper {
     });
   }
 
+  // --- FONCTIONS POUR LES CLIENTS ---
   Future<void> encaisserCreditClient(int clientId, double montant) async {
     final db = await instance.database;
     await db.rawUpdate(
@@ -370,6 +320,7 @@ class DatabaseHelper {
     return await db.delete('clients', where: 'id = ?', whereArgs: [id]);
   }
 
+  // --- FONCTIONS POUR LES FOURNISSEURS ---
   Future<int> insertFournisseur(Map<String, dynamic> fournisseur) async {
     final db = await instance.database;
     return await db.insert('fournisseurs', fournisseur);
@@ -392,6 +343,7 @@ class DatabaseHelper {
     return await db.delete('fournisseurs', where: 'id = ?', whereArgs: [id]);
   }
 
+  // --- FONCTIONS POUR LES VENTES ---
   Future<void> enregistrerVente({
     required List<PanierItem> panier,
     required int clientId,
@@ -401,7 +353,6 @@ class DatabaseHelper {
     double? monnaieRendue,
   }) async {
     final db = await instance.database;
-
     await db.transaction((txn) async {
       final venteId = await txn.insert('ventes', {
         'client_id': clientId,
@@ -420,7 +371,6 @@ class DatabaseHelper {
           'quantite_vendue': item.quantite,
           'prix_unitaire_vente': item.produit['prix_vente'],
         });
-
         await txn.rawUpdate(
             'UPDATE produits SET quantite = quantite - ? WHERE id = ?',
             [item.quantite, item.produit['id']]);
@@ -454,7 +404,6 @@ class DatabaseHelper {
 
   Future<void> deleteVenteEtAnnulerEffet(int venteId) async {
     final db = await instance.database;
-
     await db.transaction((txn) async {
       final ventes =
           await txn.query('ventes', where: 'id = ?', whereArgs: [venteId]);
@@ -489,6 +438,7 @@ class DatabaseHelper {
     });
   }
 
+  // --- FONCTIONS POUR LE TABLEAU DE BORD ET LES STATISTIQUES ---
   Future<int> getNombreTotalProduits() async {
     final db = await instance.database;
     final result = await db.rawQuery('SELECT COUNT(*) as count FROM produits');
@@ -537,25 +487,21 @@ class DatabaseHelper {
   Future<Map<String, dynamic>> getStatistiquesPourPeriode(
       String dateDebut, String dateFin) async {
     final db = await instance.database;
-
     final chiffreAffairesResult = await db.rawQuery(
         'SELECT IFNULL(SUM(montant_total), 0) as total FROM ventes WHERE date_vente BETWEEN ? AND ?',
         [dateDebut, dateFin]);
     final chiffreAffaires =
         (chiffreAffairesResult.first['total'] as num).toDouble();
-
     final nombreVentesResult = await db.rawQuery(
         'SELECT COUNT(*) as count FROM ventes WHERE date_vente BETWEEN ? AND ?',
         [dateDebut, dateFin]);
     final nombreVentes = (nombreVentesResult.first['count'] as int?) ?? 0;
-
     final beneficesResult = await db.rawQuery('''
       SELECT IFNULL(SUM(DV.quantite_vendue * (DV.prix_unitaire_vente - P.prix_achat)), 0) as benefice
       FROM details_vente DV JOIN produits P ON DV.produit_id = P.id JOIN ventes V ON DV.vente_id = V.id
       WHERE V.date_vente BETWEEN ? AND ?
     ''', [dateDebut, dateFin]);
     final benefices = (beneficesResult.first['benefice'] as num).toDouble();
-
     final totalProduitsVendusResult = await db.rawQuery('''
       SELECT IFNULL(SUM(DV.quantite_vendue), 0) as total
       FROM details_vente DV JOIN ventes V ON DV.vente_id = V.id
@@ -563,7 +509,6 @@ class DatabaseHelper {
     ''', [dateDebut, dateFin]);
     final totalProduitsVendus =
         (totalProduitsVendusResult.first['total'] as int?) ?? 0;
-
     return {
       'chiffreAffaires': chiffreAffaires,
       'nombreVentes': nombreVentes,
@@ -593,6 +538,7 @@ class DatabaseHelper {
     return result;
   }
 
+  // --- FERMETURE DE LA BASE DE DONNÉES ---
   Future close() async {
     final db = await instance.database;
     await db.close();

@@ -1,45 +1,57 @@
-# Miscellaneous
-*.class
-*.log
-*.pyc
-*.swp
+# Fichiers générés par les éditeurs de code et les systèmes d'exploitation
 .DS_Store
 .atom/
-.build/
-.buildlog/
 .history
 .svn/
 .swiftpm/
 migrate_working_dir/
+*.swp
 
-# IntelliJ related
+# Fichiers de log et compilés divers
+*.class
+*.log
+*.pyc
 *.iml
 *.ipr
 *.iws
+
+# Dossiers IntelliJ / Android Studio
 .idea/
 
-# The .vscode folder contains launch configuration and tasks you configure in
-# VS Code which you may wish to be included in version control, so this line
-# is commented out by default.
-#.vscode/
+# Le dossier .vscode peut être partagé si vous travaillez en équipe,
+# mais il est souvent préférable de l'ignorer pour commencer.
+.vscode/
 
-# Flutter/Dart/Pub related
-**/doc/api/
-**/ios/Flutter/.last_build_id
+# Fichiers et dossiers générés par Flutter, Dart et Pub
 .dart_tool/
 .flutter-plugins
 .flutter-plugins-dependencies
+.packages
 .pub-cache/
 .pub/
-/build/
-
-# Symbolication related
+build/
 app.*.symbols
-
-# Obfuscation related
 app.*.map.json
 
-# Android Studio will place build artifacts here
-/android/app/debug
-/android/app/profile
-/android/app/release
+# Fichiers de build Android spécifiques
+/android/app/debug/
+/android/app/profile/
+/android/app/release/
+
+# Fichiers de build iOS spécifiques
+/ios/Flutter/.last_build_id
+/ios/Pods/
+/ios/Runner.xcworkspace/
+/ios/Runner.xcodeproj/project.xcworkspace/
+/ios/Runner.xcodeproj/xcuserdata/
+
+# ✅✅✅ LIGNES DE SÉCURITÉ AJOUTÉES ✅✅✅
+# Ne jamais envoyer les fichiers de base de données sur GitHub
+*.db
+*.db-journal
+
+# Ne jamais envoyer les fichiers de configuration locaux
+# qui peuvent contenir des mots de passe ou des clés API.
+key.properties
+local.properties
+pubspec.lock

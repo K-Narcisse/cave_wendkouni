@@ -1,14 +1,12 @@
 // dashboard_page.dart
 import 'package:Cave_wendkouni/database/database_helper.dart';
 import 'package:Cave_wendkouni/gestion_clients_page.dart';
-import 'package:Cave_wendkouni/splash_screen.dart';
+import 'package:Cave_wendkouni/pages/login_page.dart';
 import 'package:Cave_wendkouni/statistiques_page.dart';
 import 'package:Cave_wendkouni/stock_page.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:intl/date_symbol_data_local.dart';
-
-// ✅ AJOUTÉ : Importation de la page de connexion pour la redirection lors de la déconnexion.
 
 import 'point_de_vente_page.dart';
 import 'gestion_fournisseurs_page.dart';
@@ -76,22 +74,25 @@ class _DashboardPageState extends State<DashboardPage> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: const [
-            Text("CAVE MAQUIS WEND-KOUNI",
-                style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                    fontSize: 20)),
-            Text("Gestion de cave professionnelle",
-                style: TextStyle(color: Colors.white70, fontSize: 15)),
+            Text(
+              "CAVE MAQUIS WEND-KOUNI",
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+                fontSize: 20,
+              ),
+            ),
+            Text(
+              "Gestion de cave professionnelle",
+              style: TextStyle(color: Colors.white70, fontSize: 15),
+            ),
           ],
         ),
-        // ✅ AJOUTÉ : Le bouton de déconnexion
         actions: [
           IconButton(
             icon: const Icon(Icons.logout, color: Colors.white),
             tooltip: 'Se déconnecter',
             onPressed: () {
-              // Logique de déconnexion
               Navigator.of(context).pushReplacement(
                 MaterialPageRoute(builder: (context) => const LoginPage()),
               );
@@ -102,10 +103,7 @@ class _DashboardPageState extends State<DashboardPage> {
       body: Focus(
         focusNode: _appFocusNode,
         child: GestureDetector(
-          onTap: () {
-            FocusScope.of(context).unfocus();
-          },
-          // Le reste de votre code reste identique...
+          onTap: () => FocusScope.of(context).unfocus(),
           child: Column(
             children: [
               Container(
@@ -139,11 +137,13 @@ class _DashboardPageState extends State<DashboardPage> {
                           ),
                           child: Row(
                             children: [
-                              Icon(icons[index],
-                                  color: isSelected
-                                      ? const Color(0xFF00897B)
-                                      : Colors.black54,
-                                  size: 20),
+                              Icon(
+                                icons[index],
+                                color: isSelected
+                                    ? const Color(0xFF00897B)
+                                    : Colors.black54,
+                                size: 20,
+                              ),
                               const SizedBox(width: 8),
                               Text(
                                 _tabs[index],
@@ -177,11 +177,8 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 }
 
-// --- WIDGET DU CONTENU DU TABLEAU DE BORD (AUCUN CHANGEMENT NÉCESSAIRE) ---
-// ... votre classe DashboardContent reste exactement la même ...
+/// --- CONTENU DU TABLEAU DE BORD ---
 class DashboardContent extends StatefulWidget {
-  // ... code inchangé ...
-// ... le reste de votre fichier reste identique ...
   final ValueNotifier<int> refreshNotifier;
 
   const DashboardContent({Key? key, required this.refreshNotifier})
@@ -250,14 +247,29 @@ class _DashboardContentState extends State<DashboardContent> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text("Tableau de bord",
-                  style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF1A253C))),
+              const Text(
+                "Tableau de bord",
+                style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF1A253C)),
+              ),
               const SizedBox(height: 4),
-              Text(formattedDate,
-                  style: const TextStyle(color: Colors.black54, fontSize: 16)),
+              Row(
+                children: [
+                  const Icon(Icons.calendar_month,
+                      color: Color(0xFF00897B), size: 18),
+                  const SizedBox(width: 6),
+                  Text(
+                    formattedDate,
+                    style: const TextStyle(
+                      color: Color(0xFF00897B),
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
         ),
@@ -271,6 +283,7 @@ class _DashboardContentState extends State<DashboardContent> {
               if (snapshot.hasError) {
                 return Center(child: Text("Erreur: ${snapshot.error}"));
               }
+
               final stats = snapshot.data ?? {};
               final totalProduits = stats['totalProduits'] ?? 0;
               final alertesStock = stats['alertesStock'] ?? 0;
@@ -334,6 +347,7 @@ class _DashboardContentState extends State<DashboardContent> {
     );
   }
 
+  /// ✅ Carte responsive avec adaptation automatique des gros montants
   Widget _buildInfoCard({
     required String title,
     required String value,
@@ -359,20 +373,30 @@ class _DashboardContentState extends State<DashboardContent> {
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         leading: CircleAvatar(
-            backgroundColor: color,
-            radius: 25,
-            child: Icon(icon, color: borderColor, size: 26)),
-        title: Text(title,
-            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+          backgroundColor: color,
+          radius: 25,
+          child: Icon(icon, color: borderColor, size: 26),
+        ),
+        title: Text(
+          title,
+          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+          overflow: TextOverflow.ellipsis,
+        ),
         subtitle: subtitle != null
             ? Text(subtitle, style: const TextStyle(color: Colors.black54))
             : null,
-        trailing: Text(
-          value,
-          style: const TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            color: Colors.black87,
+        trailing: Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: Text(
+              value,
+              style: const TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: Colors.black87,
+              ),
+            ),
           ),
         ),
       ),

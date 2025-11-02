@@ -1,6 +1,9 @@
 // pages/registration_page.dart
+
 import 'package:flutter/material.dart';
-import '../database/database_helper.dart'; // Importer le helper de la BDD
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../main.dart'; // Pour 'supabase'
+import '../dashboard_page.dart';
 
 class RegistrationPage extends StatefulWidget {
   const RegistrationPage({Key? key}) : super(key: key);
@@ -13,61 +16,48 @@ class _RegistrationPageState extends State<RegistrationPage> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  // ✅ AJOUT : Contrôleur pour le champ de confirmation
   final _confirmPasswordController = TextEditingController();
 
   bool _isPasswordVisible = false;
+  bool _isConfirmPasswordVisible = false;
   bool _isLoading = false;
 
   @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
-    _confirmPasswordController.dispose();
+    _confirmPasswordController
+        .dispose(); // ✅ AJOUT : Ne pas oublier de le libérer
     super.dispose();
   }
 
-  Future<void> _register() async {
-    if (_formKey.currentState?.validate() ?? false) {
-      if (_passwordController.text != _confirmPasswordController.text) {
-        _showErrorSnackbar("Les mots de passe ne correspondent pas.");
-        return;
+  Future<void> _signUp() async {
+    // On vérifie que le formulaire est valide AVANT de lancer le chargement
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      await supabase.auth.signUp(
+        email: _emailController.text.trim(),
+        password: _passwordController.text.trim(),
+      );
+
+      if (mounted) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (context) => const DashboardPage()),
+        );
       }
-
-      setState(() {
-        _isLoading = true;
-      });
-
-      try {
-        final existingUser =
-            await DatabaseHelper.instance.getUserByEmail(_emailController.text);
-        if (existingUser != null) {
-          _showErrorSnackbar("Un compte avec cet email existe déjà.");
-        } else {
-          await DatabaseHelper.instance.createUser(
-            _emailController.text,
-            _passwordController.text,
-          );
-
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                  "Compte créé avec succès ! Vous pouvez maintenant vous connecter."),
-              backgroundColor: Colors.green,
-            ),
-          );
-          if (mounted) {
-            Navigator.of(context).pop();
-          }
-        }
-      } catch (e) {
-        _showErrorSnackbar(
-            "Une erreur est survenue lors de la création du compte.");
-      } finally {
-        if (mounted) {
-          setState(() {
-            _isLoading = false;
-          });
-        }
+    } on AuthException catch (e) {
+      _showErrorSnackbar(e.message);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
       }
     }
   }
@@ -81,108 +71,111 @@ class _RegistrationPageState extends State<RegistrationPage> {
   @override
   Widget build(BuildContext context) {
     const primaryColor = Color(0xFF00897B);
-
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Créer un compte"),
+        title: const Text("Créer un compte",
+            style: TextStyle(color: Colors.white)),
+        // ✅ AJOUT : Couleur de l'AppBar et de l'icône
         backgroundColor: primaryColor,
-        foregroundColor: Colors.white,
-        elevation: 0,
+        iconTheme: const IconThemeData(color: Colors.white),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 40.0),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'Rejoignez-nous',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 40),
-
-              // --- CHAMP EMAIL CORRIGÉ ---
-              TextFormField(
-                controller: _emailController,
-                decoration: const InputDecoration(
-                  labelText: 'Email',
-                  prefixIcon: Icon(Icons.email_outlined),
-                  border: OutlineInputBorder(), // <-- LIGNE AJOUTÉE
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 20.0),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: 24),
+                // --- CHAMP EMAIL ---
+                TextFormField(
+                  controller: _emailController,
+                  decoration: const InputDecoration(
+                      labelText: 'Email',
+                      prefixIcon: Icon(Icons.email_outlined),
+                      border: OutlineInputBorder()),
+                  keyboardType: TextInputType.emailAddress,
+                  validator: (value) {
+                    if (value == null || value.isEmpty)
+                      return 'Veuillez entrer votre email';
+                    if (!RegExp(r'\S+@\S+\.\S+').hasMatch(value))
+                      return 'Veuillez entrer un email valide';
+                    return null;
+                  },
                 ),
-                keyboardType: TextInputType.emailAddress,
-                validator: (value) {
-                  if (value == null || value.isEmpty)
-                    return 'Veuillez entrer un email';
-                  if (!RegExp(r'\S+@\S+\.\S+').hasMatch(value))
-                    return 'Veuillez entrer un email valide';
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-
-              // --- CHAMP MOT DE PASSE CORRIGÉ ---
-              TextFormField(
-                controller: _passwordController,
-                obscureText: !_isPasswordVisible,
-                decoration: InputDecoration(
-                  labelText: 'Mot de passe',
-                  prefixIcon: const Icon(Icons.lock_outline),
-                  border: const OutlineInputBorder(), // <-- LIGNE AJOUTÉE
-                  suffixIcon: IconButton(
-                    icon: Icon(_isPasswordVisible
-                        ? Icons.visibility_off
-                        : Icons.visibility),
-                    onPressed: () => setState(
-                        () => _isPasswordVisible = !_isPasswordVisible),
+                const SizedBox(height: 16),
+                // --- CHAMP MOT DE PASSE ---
+                TextFormField(
+                  controller: _passwordController,
+                  obscureText: !_isPasswordVisible,
+                  decoration: InputDecoration(
+                    labelText: 'Mot de passe',
+                    prefixIcon: const Icon(Icons.lock_outline),
+                    border: const OutlineInputBorder(),
+                    suffixIcon: IconButton(
+                      icon: Icon(_isPasswordVisible
+                          ? Icons.visibility_off
+                          : Icons.visibility),
+                      onPressed: () => setState(
+                          () => _isPasswordVisible = !_isPasswordVisible),
+                    ),
                   ),
+                  validator: (value) {
+                    if (value == null || value.isEmpty)
+                      return 'Veuillez entrer un mot de passe';
+                    if (value.length < 6)
+                      return 'Le mot de passe doit faire au moins 6 caractères';
+                    return null;
+                  },
                 ),
-                validator: (value) {
-                  if (value == null || value.isEmpty)
-                    return 'Veuillez entrer un mot de passe';
-                  if (value.length < 6)
-                    return 'Le mot de passe doit faire au moins 6 caractères';
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-
-              // --- CHAMP CONFIRMER MOT DE PASSE CORRIGÉ ---
-              TextFormField(
-                controller: _confirmPasswordController,
-                obscureText: !_isPasswordVisible,
-                decoration: const InputDecoration(
-                  labelText: 'Confirmer le mot de passe',
-                  prefixIcon: Icon(Icons.lock_outline),
-                  border: OutlineInputBorder(), // <-- LIGNE AJOUTÉE
+                const SizedBox(height: 16),
+                // ✅✅✅ AJOUT : CHAMP DE CONFIRMATION DU MOT DE PASSE ✅✅✅
+                TextFormField(
+                  controller: _confirmPasswordController,
+                  obscureText: !_isConfirmPasswordVisible,
+                  decoration: InputDecoration(
+                    labelText: 'Confirmer le mot de passe',
+                    prefixIcon: const Icon(Icons.lock_outline),
+                    border: const OutlineInputBorder(),
+                    suffixIcon: IconButton(
+                      icon: Icon(_isConfirmPasswordVisible
+                          ? Icons.visibility_off
+                          : Icons.visibility),
+                      onPressed: () => setState(() =>
+                          _isConfirmPasswordVisible =
+                              !_isConfirmPasswordVisible),
+                    ),
+                  ),
+                  validator: (value) {
+                    if (value == null || value.isEmpty)
+                      return 'Veuillez confirmer votre mot de passe';
+                    if (value != _passwordController.text)
+                      return 'Les mots de passe ne correspondent pas';
+                    return null;
+                  },
                 ),
-                validator: (value) {
-                  if (value == null || value.isEmpty)
-                    return 'Veuillez confirmer le mot de passe';
-                  return null;
-                },
-              ),
-              const SizedBox(height: 32),
-
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: primaryColor,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8)),
+                const SizedBox(height: 32),
+                // --- BOUTON D'INSCRIPTION ---
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: primaryColor,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
+                  ),
+                  onPressed: _isLoading ? null : _signUp,
+                  child: _isLoading
+                      ? const SizedBox(
+                          height: 24,
+                          width: 24,
+                          child: CircularProgressIndicator(color: Colors.white))
+                      : const Text("Créer mon compte",
+                          style: TextStyle(fontSize: 16)),
                 ),
-                onPressed: _isLoading ? null : _register,
-                child: _isLoading
-                    ? const SizedBox(
-                        height: 24,
-                        width: 24,
-                        child: CircularProgressIndicator(color: Colors.white))
-                    : const Text('Créer le compte',
-                        style: TextStyle(fontSize: 16)),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

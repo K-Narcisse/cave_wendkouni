@@ -1,4 +1,5 @@
 // point_de_vente_page.dart
+
 import 'dart:ui';
 import 'package:Cave_wendkouni/database/historique.dart';
 import 'package:flutter/material.dart';
@@ -55,7 +56,9 @@ class _PointDeVentePageState extends State<PointDeVentePage> {
   }
 
   Future<void> _chargerDonneesInitiales() async {
-    final produitsData = await DatabaseHelper.instance.getProduits();
+    final produitsData = (await DatabaseHelper.instance.getProduits())
+        .where((p) => (p['quantite'] as int) > 0)
+        .toList();
     final clientsData = await DatabaseHelper.instance.getClients();
     final clientAnonyme = {'id': 1, 'nom': 'Client anonyme'};
 
@@ -201,6 +204,7 @@ class _PointDeVentePageState extends State<PointDeVentePage> {
           (montantRecu != null && montantRecu > _sousTotal)
               ? montantRecu - _sousTotal
               : null;
+
       await DatabaseHelper.instance.enregistrerVente(
         panier: _panier,
         clientId: _selectedClientId ?? 1,
@@ -209,6 +213,25 @@ class _PointDeVentePageState extends State<PointDeVentePage> {
         montantRecu: montantRecu,
         monnaieRendue: monnaieRendue,
       );
+
+      setState(() {
+        for (final itemVendu in _panier) {
+          final produitId = itemVendu.produit['id'];
+          final indexProduit =
+              _produitsDisponibles.indexWhere((p) => p['id'] == produitId);
+          if (indexProduit != -1) {
+            final produitActuel =
+                Map<String, dynamic>.from(_produitsDisponibles[indexProduit]);
+            final stockActuel = produitActuel['quantite'] as int;
+            final nouveauStock = stockActuel - itemVendu.quantite;
+            produitActuel['quantite'] = nouveauStock;
+            _produitsDisponibles[indexProduit] = produitActuel;
+          }
+        }
+        _produitsDisponibles.removeWhere((p) => (p['quantite'] as int) <= 0);
+        _filtrerProduits('');
+      });
+
       if (mounted) Navigator.pop(context);
       if (mounted) {
         await showDialog(
@@ -228,10 +251,8 @@ class _PointDeVentePageState extends State<PointDeVentePage> {
         _montantRecuController.clear();
         _monnaieController.clear();
       });
-      await _chargerDonneesInitiales();
-      if (widget.onVenteCompleted != null) {
-        widget.onVenteCompleted!();
-      }
+
+      widget.onVenteCompleted?.call();
     } catch (e) {
       if (mounted) Navigator.pop(context);
       if (mounted) {
@@ -519,9 +540,9 @@ class _PointDeVentePageState extends State<PointDeVentePage> {
                       borderSide: BorderSide(color: Colors.green.shade200)),
                 ),
                 style: TextStyle(
-                    color: Colors.green.shade800,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16),
+                  color: Colors.green.shade800,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ],
           ),
@@ -674,6 +695,7 @@ class _PointDeVentePageState extends State<PointDeVentePage> {
     );
   }
 
+  // ✅✅✅ CORRECTION AVEC FITTEDBOX ✅✅✅
   Widget _buildTotalSection() {
     final montantRecu = double.tryParse(_montantRecuController.text) ?? 0.0;
     final monnaieARendre = montantRecu - _sousTotal;
@@ -704,8 +726,20 @@ class _PointDeVentePageState extends State<PointDeVentePage> {
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
               const Text("Montant reçu",
                   style: TextStyle(fontWeight: FontWeight.w600)),
-              Text(currencyFormatter.format(montantRecu),
-                  style: const TextStyle(fontWeight: FontWeight.w600)),
+
+              // EXPLICATION : On enveloppe le Text de la valeur dans un Expanded,
+              // puis dans un FittedBox. Expanded garantit que le widget prend la
+              // place disponible, et FittedBox réduit la taille du texte si
+              // celui-ci est trop long pour cet espace.
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(currencyFormatter.format(montantRecu),
+                      textAlign: TextAlign.right,
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                ),
+              ),
             ]),
             if (monnaieARendre >= 0) ...[
               const SizedBox(height: 4),
@@ -713,11 +747,22 @@ class _PointDeVentePageState extends State<PointDeVentePage> {
                 const Text("Monnaie à rendre",
                     style: TextStyle(
                         fontWeight: FontWeight.bold, color: Colors.green)),
-                Text(currencyFormatter.format(monnaieARendre),
-                    style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                        color: Colors.green)),
+
+                // EXPLICATION : On applique la même logique ici. L'Expanded donne
+                // une limite horizontale au FittedBox, qui peut alors faire
+                // son travail de réduction de taille.
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(currencyFormatter.format(monnaieARendre),
+                        textAlign: TextAlign.right,
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                            color: Colors.green)),
+                  ),
+                ),
               ]),
             ]
           ],
@@ -949,31 +994,12 @@ class _CalculatriceState extends State<Calculatrice> {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(20),
-      // ------------------- DÉBUT DE LA CORRECTION -------------------
-      //
-      // EXPLICATION DE LA CORRECTION :
-      // 1. AJOUT DE `SingleChildScrollView` :
-      //    Le widget `Column` principal est enveloppé dans un `SingleChildScrollView`.
-      //    Cela permet à l'ensemble du contenu de la calculatrice (affichage et boutons)
-      //    de défiler si sa hauteur totale dépasse celle de l'écran. C'est ce qui
-      //    corrige directement l'erreur `Bottom Overflowed`.
-      //
-      // 2. SUPPRESSION DE `Expanded` :
-      //    Le widget `Expanded` qui entourait l'affichage a été retiré. `Expanded`
-      //    ne peut pas être utilisé à l'intérieur d'un `SingleChildScrollView` car
-      //    ce dernier fournit une hauteur "infinie" (déroulante), ce qui est
-      //    incompatible avec le principe de `Expanded` qui est de remplir un
-      //    espace *fini*. L'affichage prend maintenant sa taille naturelle.
-      //
       child: SingleChildScrollView(
         child: Column(
           children: [
-            // Le widget `Expanded` a été retiré d'ici.
             Container(
               alignment: Alignment.bottomRight,
               padding: const EdgeInsets.all(12),
-              // On peut ajouter une hauteur minimale pour garantir que l'affichage
-              // soit toujours visible, même s'il est vide.
               constraints: const BoxConstraints(minHeight: 150),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.end,
@@ -989,7 +1015,6 @@ class _CalculatriceState extends State<Calculatrice> {
               ),
             ),
             const Divider(),
-            // Les rangées de boutons restent inchangées.
             Row(children: [
               _buildButton('C',
                   color: Colors.orange.shade200,
@@ -1032,7 +1057,6 @@ class _CalculatriceState extends State<Calculatrice> {
           ],
         ),
       ),
-      // -------------------- FIN DE LA CORRECTION --------------------
     );
   }
 }
